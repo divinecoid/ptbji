@@ -75,9 +75,9 @@ Aplikasi dipasang sebagai **Compose service** dari repository Git. Isi file
 1. Di Dokploy: Project > Create Service > **Compose**, sumber Git (repo publik tidak
    butuh token), branch `main`, compose path `./docker-compose.yml`
 2. Tab Environment, isi variabel dari `deploy/dokploy.env.example`:
-   `APP_HOST` (IP server), `APP_PORT`, `AUTH_PASSWORD` (minimal 10 karakter),
+   `APP_HOST` (IP server), `PUBLISH_PORT` (bawaan 28088), `AUTH_PASSWORD` (minimal 10 karakter),
    `POSTGRES_PASSWORD`, `SUPERVISOR_PIN`
-3. Deploy, lalu buka `http://<IP>:<APP_PORT>`
+3. Deploy, lalu buka `http://<IP>:<PUBLISH_PORT>`
 
 **Tanpa HTTPS** (IP dan port), cookie login tidak bisa memakai flag Secure, jadi
 compose menyalakan `ALLOW_INSECURE_HTTP=1`: password dan sesi lewat jaringan sebagai

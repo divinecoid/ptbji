@@ -27,7 +27,8 @@ services:
       - photos:/photos
       - data:/data
     ports:
-      - "${APP_PORT:-8088}:8080"
+      # 8088 was taken on the first server, so the default is a high port.
+      - "${PUBLISH_PORT:-28088}:8080"
 
   db:
     image: postgres:17-alpine
