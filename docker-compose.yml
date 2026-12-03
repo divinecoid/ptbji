@@ -1,0 +1,46 @@
+# For Dokploy (Compose service). Set the variables under "Environment" in
+# Dokploy, not in this file. See README.md, section "Deploy".
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgres://ptbji:${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}@db:5432/ptbji?sslmode=disable
+      AUTH_USER: ${AUTH_USER:-admin}
+      AUTH_PASSWORD: ${AUTH_PASSWORD:?isi AUTH_PASSWORD, minimal 10 karakter}
+      SUPERVISOR_PIN: ${SUPERVISOR_PIN:-}
+      # The public address, as typed in the browser, without https://
+      ALLOWED_HOSTS: ${APP_HOST:?isi APP_HOST},localhost,127.0.0.1
+      REQUIRE_AUTH: "1"   # refuse to start without a password
+      COOKIE_SECURE: "1"  # the login cookie only travels over HTTPS
+      TRUST_PROXY: "1"    # Traefik adds the visitor's address to X-Forwarded-For
+      UPLOAD_LAN: "0"     # phones use the /hp page through the public address
+      SEED_DEMO: "0"
+    volumes:
+      - photos:/photos
+      - data:/data
+    expose:
+      - "8080"
+
+  db:
+    image: postgres:17-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ptbji
+      POSTGRES_DB: ptbji
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?isi POSTGRES_PASSWORD}
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ptbji -d ptbji"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  photos:
+  data:

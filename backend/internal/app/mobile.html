@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Upload Foto PTBJI</title>
+<link rel="icon" href="data:,">
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 16px; font-family: system-ui, sans-serif; background: #f4f5f7; color: #17202a; color-scheme: light; }
+  main { max-width: 480px; margin: 0 auto; display: grid; gap: 14px; }
+  h1 { font-size: 20px; margin: 0; }
+  .card { background: #fff; border: 1px solid #d9dee4; border-radius: 12px; padding: 14px; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  button, .button { font: inherit; font-weight: 600; padding: 14px; border-radius: 10px; border: 2px solid #1f5fbf; background: #1f5fbf; color: #fff; text-align: center; display: block; width: 100%; }
+  button.secondary, .button.secondary { background: #fff; color: #1f5fbf; }
+  .button.big { font-size: 22px; padding: 26px; }
+  .disabled { opacity: .45; pointer-events: none; }
+  input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; }
+  .count { font-size: 44px; font-weight: 800; margin: 4px 0; }
+  .items { list-style: none; margin: 10px 0; padding: 0; display: grid; gap: 6px; }
+  .items li { font-size: 22px; font-weight: 700; background: #eef4ff; border-radius: 8px; padding: 10px 12px; }
+  .items li.none { background: #f1f2f4; }
+  .leave { color: #b3261e; font-weight: 600; margin: 6px 0; }
+  .tip { background: #fff1cc; border-radius: 8px; padding: 8px 12px; margin: 6px 0 0; }
+  details ul { padding-left: 20px; line-height: 1.6; }
+  .slots { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+  .slots button { padding: 10px 0; background: #fff; color: #17202a; border-color: #d9dee4; }
+  .slots button.done { background: #146c37; border-color: #146c37; color: #fff; }
+  .slots button.current { outline: 4px solid #ffb000; }
+  img { max-width: 100%; border-radius: 8px; display: block; }
+  .ok { color: #146c37; font-weight: 600; }
+  .error { color: #b3261e; font-weight: 600; }
+  .warn { color: #8a5300; font-weight: 600; }
+  .muted { color: #5c6773; font-size: 14px; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Upload Foto</h1>
+  <div class="tabs">
+    <button id="tab-training">Training</button>
+    <button id="tab-uji" class="secondary">Uji</button>
+  </div>
+
+  <section class="card" id="training">
+    <div class="muted">Sudah terkumpul</div>
+    <div class="count" id="count">…</div>
+    <div id="shot"></div>
+  </section>
+
+  <section class="card" id="uji" hidden>
+    <div class="slots" id="slots"></div>
+    <p><strong id="slot-title"></strong></p>
+    <div id="slot-content"></div>
+    <p class="muted">Foto uji diambil di waktu berbeda dari foto training, dan tidak diupload ke Roboflow.</p>
+  </section>
+
+  <label class="button big" id="camera-label">📷 Ambil foto
+    <input type="file" id="camera" accept="image/jpeg,image/png" capture="environment">
+  </label>
+  <label class="button secondary" id="gallery-label">Pilih dari galeri
+    <input type="file" id="gallery" accept="image/jpeg,image/png" multiple>
+  </label>
+
+  <p id="message" role="status"></p>
+  <img id="preview" alt="Foto terakhir" hidden>
+  <button id="undo" class="secondary" hidden>Hapus foto terakhir</button>
+  <details class="card">
+    <summary><strong>Aturan memotret</strong></summary>
+    <ul>
+      <li>Dari atas, tegak lurus, HP tegak (portrait)</li>
+      <li>Tinggi kamera sama untuk semua foto</li>
+      <li>Beri jarak antar barang, jangan menempel atau menumpuk</li>
+      <li>Semua barang utuh, tidak menyentuh tepi foto</li>
+      <li>Label menghadap atas</li>
+      <li>Tanpa flash, tanpa bayangan HP atau badan</li>
+      <li>Tidak ada kabel, kartu nama, atau barang lain (kecuali diminta)</li>
+    </ul>
+  </details>
+</main>
+<script>
+  const base = location.pathname.replace(/\/+$/, '')
+  const $ = (id) => document.getElementById(id)
+  let tab = 'training', slot = 1, state = null, busy = false, last = null
+
+  function element(tag, text, className = '') {
+    const node = document.createElement(tag)
+    node.textContent = text
+    node.className = className
+    return node
+  }
+
+  function itemList(items) {
+    const list = element('ul', '', 'items')
+    if (!items.length) list.append(element('li', 'Tanpa produk', 'none'))
+    list.append(...items.map((i) => element('li', `${i.qty} × ${i.name}`)))
+    return list
+  }
+
+  function shotNodes() {
+    const shot = state.next
+    if (!shot) {
+      return [element('p', state.training >= state.training_target
+        ? 'Target tercapai 🎉'
+        : 'Belum ada order UJI di aplikasi, jadi susunan tiap foto tidak bisa ditampilkan.', 'muted')]
+    }
+    return [
+      element('p', `Sekarang potret foto ke-${shot.n} dari ${shot.total}`, 'ok'),
+      element('div', shot.series, 'muted'),
+      itemList(shot.items),
+      ...(shot.leave.length && shot.items.length ? [element('p', `Jangan masukkan: ${shot.leave.join(', ')}`, 'leave')] : []),
+      element('p', shot.tip, 'tip'),
+    ]
+  }
+
+  function say(text, tone = 'ok') {
+    $('message').textContent = text
+    $('message').className = tone
+  }
+
+  async function call(path, options) {
+    let res
+    try { res = await fetch(base + path, options) }
+    catch { throw new Error('Tidak tersambung ke komputer. Cek Wi-Fi, lalu coba lagi.') }
+    const data = await res.json().catch(() => null)
+    if (res.status === 401) { location.assign('/?next=/hp'); throw new Error('Silakan login lagi.') }
+    if (!res.ok) throw new Error(data?.error ?? `Gagal (${res.status})`)
+    return data
+  }
+
+  function render() {
+    $('tab-training').className = tab === 'training' ? '' : 'secondary'
+    $('tab-uji').className = tab === 'uji' ? '' : 'secondary'
+    $('training').hidden = tab !== 'training'
+    $('uji').hidden = tab !== 'uji'
+    $('gallery-label').hidden = tab !== 'training'
+    for (const id of ['camera-label', 'gallery-label']) $(id).classList.toggle('disabled', busy)
+    if (!state) return
+    $('count').textContent = `${state.training} / ${state.training_target}`
+    $('shot').replaceChildren(...shotNodes())
+    $('slots').replaceChildren(...state.slots.map((s) => {
+      const button = document.createElement('button')
+      button.textContent = s.n
+      button.className = (s.file ? 'done ' : '') + (s.n === slot ? 'current' : '')
+      button.onclick = () => { slot = s.n; render() }
+      return button
+    }))
+    const current = state.slots[slot - 1]
+    $('slot-title').textContent = `Foto uji ${slot}${current.file ? ' (sudah ada, foto baru akan menggantikan)' : ''}`
+    $('slot-content').replaceChildren(current.known
+      ? itemList(current.items)
+      : element('p', 'Lihat Lembar Uji untuk susunannya.', 'muted'))
+  }
+
+  const nextEmpty = () => state.slots.find((s) => !s.file)?.n ?? slot
+
+  async function refresh() {
+    try { state = await call('/status'); render() }
+    catch (e) { say(e.message, 'error') }
+  }
+
+  async function upload(files) {
+    if (busy || !files.length) return
+    busy = true
+    render()
+    const target = tab, number = slot
+    let done = 0, small = false
+    try {
+      for (const file of files) {
+        say(`Mengunggah ${done + 1} dari ${files.length}…`, 'muted')
+        const form = new FormData()
+        form.append('photo', file)
+        const saved = await call(`/photos?folder=${target}&slot=${number}`, { method: 'POST', body: form })
+        done++
+        small = small || saved.small
+        last = { folder: target, name: saved.name }
+        URL.revokeObjectURL($('preview').src)
+        $('preview').src = URL.createObjectURL(file)
+        $('preview').hidden = $('undo').hidden = false
+      }
+      await refresh()
+      const text = target === 'uji' ? `Foto uji ${number} tersimpan.` : `${done} foto tersimpan.`
+      say(small ? text + ' Resolusinya kecil, pakai foto asli dari kamera.' : text, small ? 'warn' : 'ok')
+      if (target === 'uji') { slot = nextEmpty(); render() }
+    } catch (e) {
+      say(`${e.message}${done ? ` (${done} foto sudah tersimpan)` : ''}`, 'error')
+      await refresh().catch(() => {})
+      say(`${e.message}${done ? ` (${done} foto sudah tersimpan)` : ''}`, 'error')
+    } finally {
+      busy = false
+      render()
+    }
+  }
+
+  for (const id of ['camera', 'gallery']) {
+    $(id).onchange = async (event) => {
+      const files = [...event.target.files]
+      await upload(files)
+      event.target.value = ''
+    }
+  }
+  $('tab-training').onclick = () => { if (!busy) { tab = 'training'; say(''); render() } }
+  $('tab-uji').onclick = () => { if (!busy) { tab = 'uji'; say(''); if (state) slot = nextEmpty(); render() } }
+  $('undo').onclick = async () => {
+    if (!last || busy) return
+    try {
+      await call(`/photos/${last.folder}/${encodeURIComponent(last.name)}`, { method: 'DELETE' })
+      last = null
+      $('preview').hidden = $('undo').hidden = true
+      await refresh()
+      say('Foto terakhir dihapus.')
+    } catch (e) { say(e.message, 'error') }
+  }
+  addEventListener('beforeunload', (event) => { if (busy) event.preventDefault() })
+  refresh()
+</script>
+</body>
+</html>

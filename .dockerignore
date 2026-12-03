@@ -1,0 +1,12 @@
+.git
+.claude
+.DS_Store
+data
+foto
+deploy/.local
+deploy/.env
+web/node_modules
+web/dist
+vault
+vision
+**/__pycache__

@@ -1,0 +1,12 @@
+.DS_Store
+data/
+deploy/.local/
+deploy/.env
+web/node_modules/
+web/dist/
+__pycache__/
+vault/.obsidian/workspace*.json
+foto/
+.claude/
+deploy/.env.*
+!deploy/dokploy.env.example
