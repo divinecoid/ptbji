@@ -72,16 +72,20 @@ web Roboflow.
 Aplikasi dipasang sebagai **Compose service** dari repository Git. Isi file
 `docker-compose.yml` dan `Dockerfile` sudah siap.
 
-1. Repository **harus privat**
-2. Di Dokploy: Project > Create Service > **Compose**, sumber Git, branch `main`,
-   compose path `./docker-compose.yml`
-3. Tab Environment, isi variabel dari `deploy/dokploy.env.example`
-   (`APP_HOST`, `AUTH_PASSWORD` minimal 10 karakter, `POSTGRES_PASSWORD`, `SUPERVISOR_PIN`)
-4. Tab Domains: host = `APP_HOST`, service `app`, port `8080`, HTTPS menyala
-5. Deploy
+1. Di Dokploy: Project > Create Service > **Compose**, sumber Git (repo publik tidak
+   butuh token), branch `main`, compose path `./docker-compose.yml`
+2. Tab Environment, isi variabel dari `deploy/dokploy.env.example`:
+   `APP_HOST` (IP server), `APP_PORT`, `AUTH_PASSWORD` (minimal 10 karakter),
+   `POSTGRES_PASSWORD`, `SUPERVISOR_PIN`
+3. Deploy, lalu buka `http://<IP>:<APP_PORT>`
+
+**Tanpa HTTPS** (IP dan port), cookie login tidak bisa memakai flag Secure, jadi
+compose menyalakan `ALLOW_INSECURE_HTTP=1`: password dan sesi lewat jaringan sebagai
+teks biasa. Pakai sementara saja. Dengan domain dan HTTPS (Traefik), isi
+`COOKIE_SECURE=1`, `ALLOW_INSECURE_HTTP=0`, `TRUST_PROXY=1`.
 
 Server menolak start jika `AUTH_PASSWORD` kosong. Semua halaman, foto, dan API
-memakai login. Dari HP, buka `https://<alamat>/hp` (masuk dengan akun yang sama).
+memakai login. Dari HP, buka `<alamat>/hp` (masuk dengan akun yang sama).
 
 Data ada di tiga volume: database, foto, dan data aplikasi. Cadangkan ketiganya.
 API key Roboflow disimpan di database sebagai teks biasa.

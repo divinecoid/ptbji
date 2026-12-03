@@ -614,7 +614,7 @@ def main():
         subprocess.run(["createdb", "-h", sock, "-p", "5434", "-U", "ptbji", "ptbji"], check=True)
         env = {
             **os.environ,
-            "AUTH_USER": AUTH_USER, "AUTH_PASSWORD": AUTH_PASSWORD, "REQUIRE_AUTH": "1", "COOKIE_SECURE": "1", "TRUST_PROXY": "1",
+            "AUTH_USER": AUTH_USER, "AUTH_PASSWORD": AUTH_PASSWORD, "REQUIRE_AUTH": "1", "COOKIE_SECURE": "0" if os.environ.get("E2E_PLAIN") else "1", "ALLOW_INSECURE_HTTP": "1" if os.environ.get("E2E_PLAIN") else "0", "TRUST_PROXY": "1",
             "ADDR": "127.0.0.1:18080", "VISION_URL": "http://127.0.0.1:18090", "VISION_PORT": "18090",
             "DATABASE_URL": f"host={sock} port=5434 user=ptbji dbname=ptbji",
             "DATA_DIR": str(data),

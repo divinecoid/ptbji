@@ -27,13 +27,16 @@ type Config struct {
 	AuthPassword string
 	RequireAuth  bool
 	CookieSecure bool // send the session cookie over HTTPS only
-	TrustProxy   bool // the real client address is the last X-Forwarded-For entry
-	SessionTTL   time.Duration
-	UploadLAN    bool   // phone upload server on the local network
-	PhotoDir     string // training and test photos
-	UploadAddr   string // phone upload listener, only open while switched on
-	UploadTTL    time.Duration
-	RoboflowURL  string // workspace API
+	// AllowInsecureHTTP lets a login-protected server run without HTTPS. The
+	// password and the session then travel in plain text.
+	AllowInsecureHTTP bool
+	TrustProxy        bool // the real client address is the last X-Forwarded-For entry
+	SessionTTL        time.Duration
+	UploadLAN         bool   // phone upload server on the local network
+	PhotoDir          string // training and test photos
+	UploadAddr        string // phone upload listener, only open while switched on
+	UploadTTL         time.Duration
+	RoboflowURL       string // workspace API
 	// Hosted detection API, or a self-hosted inference server. Deliberately not
 	// editable from the app: whoever can change it receives the API key.
 	RoboflowInferenceURL string
@@ -64,6 +67,7 @@ func Load() Config {
 		AuthPassword:         os.Getenv("AUTH_PASSWORD"),
 		RequireAuth:          os.Getenv("REQUIRE_AUTH") == "1",
 		CookieSecure:         os.Getenv("COOKIE_SECURE") == "1",
+		AllowInsecureHTTP:    os.Getenv("ALLOW_INSECURE_HTTP") == "1",
 		TrustProxy:           os.Getenv("TRUST_PROXY") == "1",
 		SessionTTL:           time.Duration(envInt("SESSION_HOURS", 12)) * time.Hour,
 		UploadLAN:            os.Getenv("UPLOAD_LAN") != "0",
@@ -113,8 +117,11 @@ func (c Config) Validate() error {
 	if c.RequireAuth && len(c.AuthPassword) < 10 {
 		return errors.New("REQUIRE_AUTH=1 membutuhkan AUTH_PASSWORD minimal 10 karakter")
 	}
-	if c.RequireAuth && !c.CookieSecure {
-		return errors.New("REQUIRE_AUTH=1 membutuhkan COOKIE_SECURE=1 (aplikasi harus lewat HTTPS)")
+	if c.RequireAuth && !c.CookieSecure && !c.AllowInsecureHTTP {
+		return errors.New("REQUIRE_AUTH=1 membutuhkan COOKIE_SECURE=1 (aplikasi harus lewat HTTPS), atau ALLOW_INSECURE_HTTP=1 jika memang tanpa HTTPS")
+	}
+	if c.CookieSecure && c.AllowInsecureHTTP {
+		return errors.New("COOKIE_SECURE=1 dan ALLOW_INSECURE_HTTP=1 tidak boleh bersamaan")
 	}
 	return nil
 }

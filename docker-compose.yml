@@ -12,18 +12,22 @@ services:
       AUTH_USER: ${AUTH_USER:-admin}
       AUTH_PASSWORD: ${AUTH_PASSWORD:?isi AUTH_PASSWORD, minimal 10 karakter}
       SUPERVISOR_PIN: ${SUPERVISOR_PIN:-}
-      # The public address, as typed in the browser, without https://
+      # The address as typed in the browser, without http(s):// and port
       ALLOWED_HOSTS: ${APP_HOST:?isi APP_HOST},localhost,127.0.0.1
       REQUIRE_AUTH: "1"   # refuse to start without a password
-      COOKIE_SECURE: "1"  # the login cookie only travels over HTTPS
-      TRUST_PROXY: "1"    # Traefik adds the visitor's address to X-Forwarded-For
+      # With a domain and HTTPS: COOKIE_SECURE=1, ALLOW_INSECURE_HTTP=0.
+      # Without HTTPS (an IP address and a port): the reverse, for now. The
+      # password then travels in plain text.
+      COOKIE_SECURE: ${COOKIE_SECURE:-0}
+      ALLOW_INSECURE_HTTP: ${ALLOW_INSECURE_HTTP:-1}
+      TRUST_PROXY: ${TRUST_PROXY:-0}  # 1 only behind Traefik, which adds the visitor to X-Forwarded-For
       UPLOAD_LAN: "0"     # phones use the /hp page through the public address
       SEED_DEMO: "0"
     volumes:
       - photos:/photos
       - data:/data
-    expose:
-      - "8080"
+    ports:
+      - "${APP_PORT:-8088}:8080"
 
   db:
     image: postgres:17-alpine
